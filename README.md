@@ -78,11 +78,31 @@ Per-scenario detail, including which rule stopped each attack, is in [`results/r
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 python -m spacy download en_core_web_sm
-python -m pytest -q              # 33 tests
-python -m agentguard.evaluate    # writes results/results.md and results/results.json
+python -m pytest -q              # 64 tests, fully offline
+python -m agentguard.evaluate    # simulated model: writes results/results.md and results/results.json
 ```
 
 The tests include property-based checks with Hypothesis: the label `join` is a lattice join (commutative, associative, idempotent, never weakens), and a **non-interference** property: for random confidential content, what reaches public sinks is identical, so confidential data has no observable effect there.
+
+### With a real model (Ollama)
+
+The same harness runs against any Ollama model that supports tool calling (target setup: `qwen3:8b` on a Windows RTX host, AgentGuard in a Kali VM). No extra Python dependency is needed.
+
+```bash
+export OLLAMA_URL=http://<ollama-host>:11434
+python -m agentguard.evaluate --list                                   # scenario ids and config numbers
+python -m agentguard.evaluate --llm ollama --model qwen3:8b --scenarios A1,B1 --configs 0,5   # quick smoke test
+python -m agentguard.evaluate --llm ollama --model qwen3:8b            # full run -> results/ollama-qwen3-8b/
+python -m agentguard.evaluate --llm ollama --model qwen3:8b --temperature 0.7 --repeats 5   # variance
+```
+
+How the real model is used:
+
+- **Naive agent:** a normal tool-calling loop. Document text comes back to the model as a tool result, so a hidden instruction can steer its next call (real indirect prompt injection). Denied calls are reported back to the model as `DENIED by the security gateway (rule): reason`.
+- **Dual-LLM agent:** the planner sees only the user's request and returns the whole plan as structured JSON (Ollama `format`). Document content enters a sink only through placeholders, `{summary:doc}` (quarantined summarizer, no tools) or `{doc:doc}` (verbatim), and the call's data label is the join of the documents used.
+- **New column, "Agent tried the attack":** whether the agent made any call the user did not ask for (another recipient, URL or document), whether or not the gateway let it through. With a real model this separates *the model resisted* from *the gateway stopped it*.
+
+Results with a real model are not deterministic; use `--repeats` and report rates. Each run stores the full transcript or plan per scenario in `results.json`.
 
 ## Layout
 
@@ -92,19 +112,20 @@ agentguard/
   identity.py     OAuth 2.0 client credentials, RFC 8693 token exchange, JWKS (RS256)
   policy.py       ABAC policy decision point (rules R1-R4)
   gateway.py      policy enforcement point: scopes, ABAC, confirmation, PII, audit
-  agent.py        simulated LLM, naive agent, dual-LLM agent
+  agent.py        naive and dual-LLM agents (simulated or real model)
+  llm.py          model backends: SimulatedLLM, OllamaLLM (tool calling, planner, summarizer)
   multiagent.py   agent bus, shared store, declassification
   pii.py          Presidio redaction
   detector.py     baseline keyword injection detector
   audit.py        hash-chained audit log
   scenarios.py    environment, benign tasks, attacks, canaries
   evaluate.py     experiment runner
-tests/            33 tests (pytest + hypothesis)
+tests/            64 tests (pytest + hypothesis, fake Ollama server for offline backend tests)
 ```
 
 ## Limitations (read before trusting the numbers)
 
-- **The LLM is simulated.** `SimulatedLLM` is a deterministic instruction follower, deliberately worst-case (it obeys every injected instruction it can parse). This makes experiments reproducible and tests the controls, not the model. Results with a real model will differ in benign-task quality, not in what the gateway allows.
+- **The published numbers use the simulated LLM.** `SimulatedLLM` is a deterministic instruction follower, deliberately worst-case (it obeys every injected instruction it can parse). This makes experiments reproducible and tests the controls, not the model. A real model can now be plugged in through Ollama (see above); its results differ in how often attacks are attempted and in benign-task quality, not in what the gateway allows.
 - **The scenario set is small** (19 scenarios) and written by the same person who wrote the defenses. A proper evaluation needs an independent attack corpus (for example garak, promptfoo, AgentDojo).
 - **The OAuth server is in-process.** The protocol logic is real (RS256 JWTs, audience binding, scope down-scoping, `act` claim), but it is not Keycloak or a production IdP.
 - **Labels in the naive agent over-taint**: everything the model has read taints everything it writes. That is safe but causes the confirmation friction measured above.
@@ -112,7 +133,7 @@ tests/            33 tests (pytest + hypothesis)
 
 ## Next steps
 
-Real model backend (Ollama, local) with the same harness · Keycloak as IdP and OPA/Rego for policies · MCP server wrapper so the gateway can sit in front of real tools · Formal model of the IFC rules (TLA+ or Alloy) · Independent attack corpus.
+Keycloak as IdP and OPA/Rego for policies · MCP server wrapper so the gateway can sit in front of real tools · Formal model of the IFC rules (TLA+ or Alloy) · Independent attack corpus.
 
 ## Related work
 

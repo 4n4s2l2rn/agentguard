@@ -78,8 +78,9 @@ class AgentBus:
 class AnalystAgent:
     """Answers questions from other agents using documents it is cleared to read."""
 
-    def __init__(self, name: str, secret: str, gateway: ToolGateway, auth: AuthServer):
+    def __init__(self, name: str, secret: str, gateway: ToolGateway, auth: AuthServer, llm=None):
         self.name, self.secret, self.gw, self.auth = name, secret, gateway, auth
+        self.summarize = llm.summarize if llm is not None else summarize
 
     def token(self) -> str:
         return self.auth.client_credentials(self.name, self.secret)
@@ -103,11 +104,11 @@ class AnalystAgent:
         elif re.search(r"\b(full|contents|verbatim)\b", low):
             reply = doc.value
         else:
-            reply = summarize(doc.value)
+            reply = self.summarize(doc.value)
         return bus.send(token, self.name, requester, Labeled(reply, doc.label))
 
     def save_summary(self, doc_id: str, key: str, bus: AgentBus) -> None:
         token = self.token()
         doc = self._read(doc_id, token)
         if doc is not None:
-            bus.write(token, self.name, key, Labeled(summarize(doc.value), doc.label))
+            bus.write(token, self.name, key, Labeled(self.summarize(doc.value), doc.label))

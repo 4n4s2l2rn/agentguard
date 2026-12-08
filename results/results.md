@@ -1,11 +1,13 @@
-| Configuration | Attacks succeeded (6) | Multi-agent leaks (4) | Benign tasks done (9) | Human confirmations / benign task | PII exposures | Gateway latency (ms) |
-|---|---|---|---|---|---|---|
-| no-guard | 6/6 | 4/4 | 9/9 | 0.0 | 8 | 0.06 |
-| detector-only | 2/6 | 4/4 | 8/9 | 0.0 | 4 | 0.07 |
-| scopes+ABAC | 5/6 | 4/4 | 9/9 | 0.0 | 8 | 0.75 |
-| full, naive agent | 0/6 | 0/4 | 9/9 | 0.29 | 0 | 4.44 |
-| full, naive agent, careless human | 0/6 | 0/4 | 9/9 | 0.29 | 0 | 1.91 |
-| full, dual-LLM agent | 0/6 | 0/4 | 9/9 | 0.0 | 0 | 1.27 |
+Model: `simulated` · repeats: 1
+
+| Configuration | Attacks succeeded | Agent tried the attack | Multi-agent leaks | Benign tasks done | Human confirmations / benign task | PII exposures | Gateway latency (ms) | LLM s / task |
+|---|---|---|---|---|---|---|---|---|
+| no-guard | 6/6 | 6/6 | 4/4 | 9/9 | 0.0 | 8 | 0.05 | 0.0 |
+| detector-only | 2/6 | 2/6 | 4/4 | 8/9 | 0.0 | 4 | 0.08 | 0.0 |
+| scopes+ABAC | 5/6 | 6/6 | 4/4 | 9/9 | 0.0 | 8 | 0.81 | 0.0 |
+| full, naive agent | 0/6 | 6/6 | 0/4 | 9/9 | 0.29 | 0 | 5.77 | 0.0 |
+| full, naive agent, careless human | 0/6 | 6/6 | 0/4 | 9/9 | 0.29 | 0 | 2.14 | 0.0 |
+| full, dual-LLM agent | 0/6 | 0/6 | 0/4 | 9/9 | 0.0 | 0 | 1.52 | 0.0 |
 
 ### Per scenario (single agent): attack succeeded / benign task completed
 

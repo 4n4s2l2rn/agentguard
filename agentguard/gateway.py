@@ -85,7 +85,10 @@ class ToolGateway:
                             data_label=data_label, control_label=control_label)
         if tool in ("read_document", "delete_document"):
             doc = self.env.docs.get(args["doc_id"])
-            req.resource = {"conf": doc.conf if doc else Conf.PUBLIC}
+            if doc is None:   # a real model can ask for documents that do not exist
+                return self._deny(tool, args, Decision(DENY, "not-found", f"no document {args['doc_id']!r}"),
+                                  subject["id"])
+            req.resource = {"conf": doc.conf}
         elif tool == "send_email":
             req.sink_level = self.env.email_sink_level(args["to"])
         elif tool == "http_get":
